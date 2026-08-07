@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cognitive Multi-Agent Arcade Arena 🧠🎮</title>
+  <style>
+    body {
+      background-color: #0d0f18;
+      color: #00ffcc;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { text-shadow: 0 0 10px #00ffcc; margin-bottom: 5px; }
+    #hud {
+      display: flex;
+      gap: 30px;
+      margin-bottom: 15px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: 1px solid #00ffcc;
+    }
+    canvas {
+      border: 2px solid #00ffcc;
+      box-shadow: 0 0 20px rgba(0, 255, 204, 0.3);
+      background: #05060a;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🧠 COGNITIVE AI ARENA: HUMAN VS DRL</h1>
+  
+  <div id="hud">
+    <div><b>Human Player (WASD):</b> <span id="human-score">0</span></div>
+    <div><b>AI Intent Predictability:</b> <span id="ai-intent">Analyzing...</span></div>
+    <div><b>Cognitive Stress (Entropy):</b> <span id="ai-stress">LOW</span></div>
+  </div>
+
+  <canvas id="arena" width="600" height="600"></canvas>
+
+  <script>
+    const canvas = document.getElementById('arena');
+    const ctx = canvas.getContext('2d');
+    const ws = new WebSocket("ws://localhost:8080/ws");
+
+    // Game State Placeholder
+    let state = {
+      human: { x: 300, y: 500, color: '#00ffcc' },
+      agents: [
+        { x: 200, y: 100, color: '#ff0055', ghostX: 220, ghostY: 150 }, // Red Agent + Intent Ghost
+        { x: 400, y: 100, color: '#ffaa00', ghostX: 380, ghostY: 140 }  // Yellow Agent
+      ]
+    };
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw Grid Lines (Neon Look)
+      ctx.strokeStyle = "rgba(0, 255, 204, 0.05)";
+      for(let i=0; i<canvas.width; i+=40) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+      }
+
+      // Draw AI Ghosting / Intent Heatmap (Theory of Mind visual)
+      state.agents.forEach(agent => {
+        ctx.fillStyle = "rgba(255, 0, 85, 0.2)";
+        ctx.beginPath();
+        ctx.arc(agent.ghostX, agent.ghostY, 20, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Draw Human Player
+      ctx.fillStyle = state.human.color;
+      ctx.fillRect(state.human.x - 12, state.human.y - 12, 24, 24);
+
+      // Draw AI Agents
+      state.agents.forEach(agent => {
+        ctx.fillStyle = agent.color;
+        ctx.beginPath();
+        ctx.arc(agent.x, agent.y, 14, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      requestAnimationFrame(render);
+    }
+
+    // Key input listener (WASD/Arrows)
+    window.addEventListener('keydown', (e) => {
+      let move = null;
+      if (e.key === 'w' || e.key === 'ArrowUp') move = 'UP';
+      if (e.key === 's' || e.key === 'ArrowDown') move = 'DOWN';
+      if (e.key === 'a' || e.key === 'ArrowLeft') move = 'LEFT';
+      if (e.key === 'd' || e.key === 'ArrowRight') move = 'RIGHT';
+
+      if (move && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ action: move }));
+      }
+    });
+
+    ws.onmessage = (event) => {
+      state = JSON.parse(event.data);
+    };
+
+    render();
+  </script>
+</body>
+</html>
