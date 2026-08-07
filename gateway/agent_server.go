@@ -5,43 +5,59 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"github.com/gorilla/websocket"
 )
 
-// TelemetryData defines the structure of incoming simulation metrics from Python
-type TelemetryData struct {
-	Step      int     `json:"step"`
-	AgentID   int     `json:"agent_id"`
-	Energy    float64 `json:"energy"`
-	Strategy  string  `json:"strategy"`
-	XPosition float64 `json:"x"`
-	YPosition float64 `json:"y"`
+var upgrader = websocket.Upgrader{
+	CheckOrigin: func(r *http.Request) bool { return true },
 }
 
-func telemetryHandler(w http.ResponseWriter, r *http.Request) {
-	// Hume sirf POST requests chahiye kyunki Python data bhejega
-	if r.Method != http.MethodPost {
-		http.Error(w, "Only POST requests are allowed", http.StatusMethodNotAllowed)
-		return
-	}
+// Player input structure
+type UserInput struct {
+	Action string `json:"action"`
+}
 
-	var data TelemetryData
-	err := json.NewDecoder(r.Body).Decode(&data)
+func handleWebSocket(w http.ResponseWriter, r *http.Request) {
+	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		log.Println("Upgrade Error:", err)
 		return
 	}
+	defer conn.Close()
 
-	// Microsecond high-throughput processing logs
-	fmt.Printf("[TELEMETRY] Step: %d | Agent: %d | Energy: %.2f | Strategy: %s | Pos: (%.2f, %.2f)\n",
-		data.Step, data.AgentID, data.Energy, data.Strategy, data.XPosition, data.YPosition)
+	log.Println("🎮 Player Connected to Arcade Arena!")
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(`{"status": "received"}`))
+	for {
+		var input UserInput
+		err := conn.ReadJSON(&input)
+		if err != nil {
+			log.Println("Player Disconnected:", err)
+			break
+		}
+
+		// Dummy state generator (Browser UI & WebSocket verify karne ke liye)
+		mockState := map[string]interface{}{
+			"human": map[string]interface{}{"x": 300, "y": 400, "color": "#00ffcc"},
+			"agents": []map[string]interface{}{
+				{"x": 200, "y": 150, "color": "#ff0055", "ghostX": 220, "ghostY": 180},
+				{"x": 400, "y": 150, "color": "#ffaa00", "ghostX": 380, "ghostY": 180},
+			},
+		}
+
+		if err := conn.WriteJSON(mockState); err != nil {
+			break
+		}
+	}
 }
 
 func main() {
-	http.HandleFunc("/telemetry", telemetryHandler)
-	port := ":8080"
-	fmt.Printf("[+] Go Telemetry Gateway listening on http://localhost%s...\n", port)
-	log.Fatal(http.ListenAndServe(port, nil))
+	// Web folder se Arcade UI serve karo
+	fs := http.FileServer(http.Dir("./web"))
+	http.Handle("/", fs)
+	http.HandleFunc("/ws", handleWebSocket)
+
+	fmt.Println("🚀 Cognitive Arcade Server running at http://localhost:8080")
+	if err := http.ListenAndServe(":8080", nil); err != nil {
+		log.Fatal("Server Error:", err)
+	}
 }
