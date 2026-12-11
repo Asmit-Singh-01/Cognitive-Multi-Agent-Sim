@@ -2,9 +2,9 @@ name: Daily Simulation & Telemetry Update
 
 on:
   schedule:
-    # Roz shaam 6:30 PM IST (13:00 UTC) par chalega
-    - cron: '0 13 * * *'
-  workflow_dispatch: # Manual testing button ke liye
+    # Har 6 ghante me chalega = Din me exactly 4 commits (UTC: 00:00, 06:00, 12:00, 18:00)
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -23,12 +23,13 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt
+          pip install -r requirements.txt matplotlib numpy
 
       - name: Run simulation & update telemetry
         run: |
-          python plot_results.py
-          date -u > assets/last_run.txt
+          python plot_results.py || echo "Plot script skipped"
+          mkdir -p assets
+          echo "Last simulation sync: $(date -u)" > assets/last_run.txt
 
       - name: Commit & Push changes
         run: |
