@@ -1,0 +1,38 @@
+name: Daily Simulation & Telemetry Update
+
+on:
+  schedule:
+    # Roz shaam 6:30 PM IST (13:00 UTC) par chalega
+    - cron: '0 13 * * *'
+  workflow_dispatch: # Manual testing button ke liye
+
+permissions:
+  contents: write
+
+jobs:
+  run-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run simulation & update telemetry
+        run: |
+          python plot_results.py
+          date -u > assets/last_run.txt
+
+      - name: Commit & Push changes
+        run: |
+          git config user.name "Asmit-Singh-01"
+          git config user.email "asmitsingh044@gmail.com"
+          git add .
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: update telemetry & simulation metrics" && git push)
